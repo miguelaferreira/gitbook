@@ -13,7 +13,7 @@ The available sub-commands are:
 ## Taint Secrets
 
 Terraform is able to create resources that are secrets or credentials that should be rotated regularly.
-The rotation is particularly efficient if those secrets are also propagated by terraform to the paces they need to be used at.
+The rotation is particularly efficient if those secrets are also propagated by terraform to the places they need to be used at.
 For example, with terraform we can create AWS api key pairs and populate those as GitHub Actions secrets or GitLab Pipeline variables.
 Rotating those secrets is a matter of tainting the AWS api key pair resource in the Terraform state and then running `terraform apply`.
 
@@ -54,7 +54,7 @@ AWS_PROFILE=my-aws-profile devex terraform taint-secrets ~/terraform/infrastruct
 ### Untainting secrets
 
 To revert the changes made by the tool it is possible to set the `--untaint` flag while re-running the tool.
-In that case the tool will untain all secrets, effectively resetting the state back.
+In that case the tool will untaint all secrets, effectively resetting the state back.
 ```text
 devex terraform taint-secrets --untaint ~/terraform/infrastructure
 ```
@@ -64,7 +64,8 @@ However, this is only possible if no other operation manipulated the state in be
 
 Secrets are terraform resources that contain sensitive material and because of that it's good to re-generate them periodically.
 There are many terraform providers and each defines resources that can be seen as secrets.
-The tool has a default list of what resources are considered secrets, and that list should keep evolving overtime.
+The tool has a default list of what resources are considered secrets, currently `aws_iam_access_key` and `tls_private_key`, and that list should keep evolving overtime.
+A resource is considered a secret when its type is in the list, wherever it sits in the module hierarchy.
 The default list is defined in a [configuration file](https://github.com/miguelaferreira/devex-cli/blob/main/src/main/resources/application.yml) in the tool's git repository.
 Feel free to open pull-requests to add new secrets to the default list.
 
@@ -76,7 +77,7 @@ TERRAFORM_SECRETS="aws_iam_access_key,tls_private_key,random_password" devex ter
 
 ### Terragrunt and other terraform wrappers
 
-The tool expect that the terraform binary is installed and discoverable through the environment's `PATH` variable.
+The tool expects that the terraform binary is installed and discoverable through the environment's `PATH` variable.
 However, when it is not directly discoverable it is possible to define the full path to the binary using the `TERRAFORM_COMMAND` variable.
 ```text
 TERRAFORM_COMMAND="/Users/miguel/tools/terraform" devex terraform taint-secrets ~/terraform/infrastructure

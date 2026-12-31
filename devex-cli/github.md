@@ -1,5 +1,5 @@
 ---
-description: DevEx sub-command for GiLab
+description: DevEx sub-command for GitHub
 ---
 
 # GitHub
@@ -8,7 +8,7 @@ The GitHub tools are offered by the `devex github` \(or `devex gh` for short\) c
 This command offers a set of common options that apply to all sub-commands.
 The available sub-commands are:
 
-* `clone` \(`cl` for short\): Clone a complete GitHub organization.
+* `clone` \(`cl` for short\): Clone a complete GitHub organization, or all the repositories of a GitHub user.
 
 Before we start with real usage commands a few distinctions need to be made.
 
@@ -17,6 +17,8 @@ Before we start with real usage commands a few distinctions need to be made.
 * Using `SSH` or `HTTPS` protocols to interact with git repositories.
 
 By default the tools targets github.com, but setting the variable `GITHUB_URL` on the environment will make it target any arbitrary GitHub installation.
+The variable holds the URL of the GitHub API, which defaults to `https://api.github.com`.
+For a hosted installation that is the URL of the installation followed by `/api/v3`.
 The API offered by github.com offers the latest released versions of the endpoints.
 While hosted installations offer arbitrary versions of those endpoints.
 The tool is built against the latest available endpoints.
@@ -38,28 +40,26 @@ That is what this tool does.
 
 The command takes two parameters, the organization to be cloned and the local path where to clone.
 The path parameter is optional and if omitted defaults to the current directory.
+When no organization matches the first parameter, the tool looks for a GitHub user with that name and clones the repositories of that user instead \(see [Cloning the repositories of a user](github.md#cloning-the-repositories-of-a-user)\).
 
 ```text
-devex github clone [-hrvVx] [--debug] [--trace] [-c=<cloneProtocol>] ORGANIZATION PATH
+devex github clone [-hrvVx] [--debug] [--trace] [-c=<cloneProtocol>] ORG PATH
 ```
 
 Besides the common `devex` command line options, the `github clone` command offers the following options.
 
 * `-r`, `--recurse-submodules`: Initialize repository submodules. If repositories are already cloned try and initialize sub-modules anyway.
-* `-c`, `--clone-protocol=<cloneProtocol>`: Chose the transport protocol used clone the repository repositories. Valid values: `SSH`, `HTTPS`. Default is `SSH`.
+* `-c`, `--clone-protocol=<cloneProtocol>`: Chose the transport protocol used clone the repositories. Valid values: `SSH`, `HTTPS`. Default is `SSH`.
 
 #### Cloning protocols
 
-To clone via `SSH` \(option: `--clone-protocol=ssh`, default\) the host where the tool runs needs to be configured appropriately with a private key because the tool won't ask for a password.
+To clone via `SSH` \(option: `--clone-protocol=ssh`, default\) the host where the tool runs needs to be configured appropriately, because the tool won't ask for a password, for a passphrase, or to accept an unknown host.
+In short, there must be an entry for the GitHub server in the known hosts file \(`${HOME}/.ssh/known_hosts`\), and a key that GitHub accepts must be available, either as a private key file or through an SSH agent.
+This applies to both public and private organizations.
 To clone via `HTTPS` \(option: `--clone-protocol=https`\) the host does not need any setup, and the personal access token will be used as the password for cloning private repositories.
 
-There are three requirements for cloning via `SSH` that apply to both public and private organizations:
-
-1. A known hosts file containing and entry for the GitHub server must exist in the default location \(`${HOME}/.ssh/known_hosts`\).
-The command `ssh -T -o 'HostKeyAlgorithms ssh-rsa' git@github.com` can be used populate the `known_hosts` file.
-The entry on the file looks something like this: `github.com ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAq2A7hRGmdnm9tUDbO9IDSwBK6TbQa+PXYPCPy6rbTrTtw7PHkccKrpp0yVhp5HdEIcKr6pLlVDBfOLX9QUsyCOV0wzfjIJNlGEYsdlLJizHhbn2mUjvSAHQqZETYP81eFzLQNnPHt4EVVUh7VfDESU84KezmD5QlWpXLmvU31/yMf+Se8xhHTvKSCZIFImWwoG6mbUoWf9nzpIoaSjB+weqqUUmpaaasXVal72J+UX2B+2RPW3RcT0eOzQgqlJL3RKrTJvdsjE3JEAvGq3lGHSZXy28G3skua2SmVi/w4yCE6gbODqnTWlg7+wC604ydGXA8VJiS5ap43JXiUFFAaQ==`
-2. A private key must exist in the default location \(`${HOME}/.ssh/id_rsa`\) or in a different location as long there is an entry for the GitHub server in the ssh client configuration \(`${HOME}/.ssh/config`\) that points to the correct key.
-See [Connecting to GitHub with SSH](https://docs.github.com/en/github/authenticating-to-github/connecting-to-github-with-ssh) for more information on how to set this up.
+The details of the SSH setup, including the use of SSH agents and of the SSH client configuration, are described in [Cloning repositories](cloning.md).
+That page also describes what happens to repositories that are already cloned, and the support for repositories that use the SHA-256 object format.
 
 ### Cloning a public organization from github.com
 
@@ -72,7 +72,8 @@ devex github clone devex-cli-example
 
 To have the tool also initialize the git submodules of each repository add `--recurse-submodules`.
 This can be done in the initial command, or in a second run of the command.
-Running the command multiple times with the same parameters either updates the cloned organization with new sub-organizations and repositories, initializes and updates git submodules, or does nothing.
+Running the command multiple times with the same parameters either adds the repositories that are new in the organization, initializes and updates git submodules, or does nothing.
+Repositories that are already cloned are not updated with new commits.
 
 ```text
 devex github clone --recurse-submodules devex-cli-example
@@ -111,11 +112,23 @@ To clone private organizations a token needs to be provided.
 GITHUB_TOKEN="..." devex github clone some-private-organization
 ```
 
-### Cloning from hosted GitHub installations
+### Cloning the repositories of a user
 
-To clone from a hosted GitHub installation the URL for that installation needs to be provided.
+The same command clones the repositories of a GitHub user.
+When there is no organization with the given name, the tool looks for a user with that name and clones the repositories owned by that user.
+All options work in the same way as for organizations, and the repositories are cloned to a directory named after the user.
 
 ```text
-GITHUB_URL="https://github.acme.com" \
+devex github clone miguelaferreira ~/github.com
+```
+
+Only the public repositories of a user are cloned, even when a token is provided.
+
+### Cloning from hosted GitHub installations
+
+To clone from a hosted GitHub installation the URL of the API of that installation needs to be provided.
+
+```text
+GITHUB_URL="https://github.acme.com/api/v3" \
 GITHUB_TOKEN="..." devex github clone some-private-organization
 ```
