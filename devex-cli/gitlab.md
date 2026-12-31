@@ -1,5 +1,5 @@
 ---
-description: DevEx sub-command for GiLab
+description: DevEx sub-command for GitLab
 ---
 
 # GitLab
@@ -8,7 +8,7 @@ The GitLab tools are offered by the `devex gitlab` \(or `devex gl` for short\) c
 This command offers a set of common options that apply to all sub-commands.
 The available sub-commands are:
 
-* `clone` \(`cl` for short\): Clone a complete GitLab group preserving the path hierarchy of the group.
+* `clone` \(`cl` for short\): Clone a complete GitLab group preserving the path hierarchy of the group, or all the projects of a GitLab user.
 
 Before we start with real usage commands a few distinctions need to be made.
 
@@ -20,7 +20,7 @@ By default the tools targets gitlab.com, but setting the variable `GITLAB_URL` o
 The API offered by gitlab.com offers the latest released versions of the endpoints.
 While hosted installations offer arbitrary versions of those endpoints.
 The tool is built against the latest available endpoints, but for certain operations the API version is checked and fallback implementations for older versions can be offered.
-When the tool tries to cal an API endpoint that isn't available the endpoint will return a `404 Not Found` error.
+When the tool tries to call an API endpoint that isn't available the endpoint will return a `404 Not Found` error.
 
 Interacting with public or private groups is not the same.
 Public groups \(and their public projects\) can be discovered and cloned without needing a private token.
@@ -41,6 +41,7 @@ That is what this tool does.
 
 The command takes two parameters, the group to be cloned and the local path where to clone.
 The path parameter is optional and if omitted defaults to the current directory.
+When no group matches the first parameter, the tool looks for a GitLab user instead and clones the projects of that user \(see [Cloning the projects of a user](gitlab.md#cloning-the-projects-of-a-user)\).
 
 ```text
 devex gitlab clone [-hrvVx] [--debug] [--trace] [-c=<cloneProtocol>] [-m=<searchMode>] GROUP PATH
@@ -50,23 +51,23 @@ Besides the common `devex` command line options, the `gitlab clone` command offe
 
 * `-r`, `--recurse-submodules`: Initialize project submodules. If projects are already cloned try and initialize sub-modules anyway.
 * `-c`, `--clone-protocol=<cloneProtocol>`: Chose the transport protocol used clone the project repositories. Valid values: `SSH`, `HTTPS`. Default is `SSH`.
-* `-m`, `--search-mode=<searchMode>`: Chose how the group is searched for. Groups can be searched by name or full path. Valid values: `NAME`, `FULL_PATH`, `ID`. Default is `NAME`.
+* `-m`, `--search-mode=<searchMode>`: Chose how the group is searched for. Groups can be searched by name, full path or id. Valid values: `NAME`, `FULL_PATH`, `ID`. Default is `NAME`.
+
+#### Search modes
+
+* `NAME`: the group is searched for by its name, ignoring case. Top-level groups are searched first, and only then the groups nested at any level. When several groups have the same name the first one found is cloned, so for sub-groups it's safer to use one of the other modes.
+* `FULL_PATH`: the group is looked up directly by its full path \(eg. `open-source-devex/terraform-modules/aws`\).
+* `ID`: the group is looked up directly by its GitLab id.
 
 #### Cloning protocols
 
-To clone via `SSH` \(option: `--clone-protocol=ssh`, default\) the host where the tool runs needs to be configured appropriately with a private key because the tool won't ask for a password.
+To clone via `SSH` \(option: `--clone-protocol=ssh`, default\) the host where the tool runs needs to be configured appropriately, because the tool won't ask for a password, for a passphrase, or to accept an unknown host.
+In short, there must be an entry for the GitLab server in the known hosts file \(`${HOME}/.ssh/known_hosts`\), and a key that GitLab accepts must be available, either as a private key file or through an SSH agent.
+This applies to both public and private groups.
 To clone via `HTTPS` \(option: `--clone-protocol=https`\) the host does not need any setup, and the private token will be used as the password for cloning private projects.
 
-There are two requirements for cloning via `SSH` that apply to both public and private groups.
-
-1. A known hosts file containing and entry for the GitLab server must exist in the default
-
-   location \(`${HOME}/.ssh/known_hosts`\). The command `ssh -T -o 'HostKeyAlgorithms ecdsa-sha2-nistp256' git@gitlab.com` can be used populate the `known_hosts` file.
-   The entry on the file looks something like this: `gitlab.com,172.65.251.78 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFSMqzJeV9rUzU4kWitGjeR4PWSa29SPqJ1fVkhtj3Hw9xjLVXVYrU9QlYWrOLXBpQ6KWjbjTDTdDkoohFzgbEY=`
-
-2. A private key must exist in the default location \(`${HOME}/.ssh/id_rsa`\) or in a different location as long there is an entry for the GitLab server in the ssh client configuration \(`${HOME}/.ssh/config`\) that points to the correct key.
-
-   See [GitLab documentation on configuring SSH access](https://docs.gitlab.com/ee/ssh/) for more information on how to set this up.
+The details of the SSH setup, including the use of SSH agents and of the SSH client configuration, are described in [Cloning repositories](cloning.md).
+That page also describes what happens to projects that are already cloned, and the support for repositories that use the SHA-256 object format.
 
 ### Cloning a public group from gitlab.com
 
@@ -79,7 +80,8 @@ devex gitlab clone open-source-devex
 
 To have the tool also initialize the git submodules of each repository add `--recurse-submodules`.
 This can be done in the initial command, or in a second run of the command.
-Running the command multiple times with the same parameters either updates the cloned group with new sub-groups and projects, initializes and updates git submodules, or does nothing.
+Running the command multiple times with the same parameters either adds the sub-groups and projects that are new in the group, initializes and updates git submodules, or does nothing.
+Projects that are already cloned are not updated with new commits.
 
 ```text
 devex gitlab clone --recurse-submodules open-source-devex
@@ -173,6 +175,19 @@ To clone private groups a token needs to be provided.
 GITLAB_TOKEN="..." devex gitlab clone "some private group"
 ```
 
+### Cloning the projects of a user
+
+The personal namespace of a GitLab user is not a group, but the same command clones it.
+When no group matches, whatever the search mode, the tool looks for a user with the given username or id and clones the projects in the personal namespace of that user.
+The projects are cloned to a directory named after the username.
+
+```text
+devex gitlab clone miguelaferreira ~/gitlab.com
+```
+
+Without a token only the public projects of the user are cloned.
+The private projects are only cloned when the token belongs to that user.
+
 ### Cloning from hosted GitLab installations
 
 To clone from a hosted GitLab installation the URL for that installation needs to be provided.
@@ -181,3 +196,6 @@ To clone from a hosted GitLab installation the URL for that installation needs t
 GITLAB_URL="https://gitlab.acme.com" \
 GITLAB_TOKEN="..." devex gitlab clone "some private group"
 ```
+
+The tool adapts to the version of the installation.
+Sub-groups are discovered with an API endpoint that was introduced in GitLab 13.5, and on older versions the tool walks the group hierarchy level by level instead.
